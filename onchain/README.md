@@ -349,6 +349,12 @@ Kịch bản chạm Preprod nhận khoá API của nhà cung cấp chuỗi và c
 trường, đặt ngay trước lệnh (tên biến: `connect()` trong `scripts/common.mjs`). Kịch bản không tự
 đọc tệp bí mật nào; thiếu biến thì dừng trước khi gọi mạng.
 
+Cổng API chuỗi chọn bằng ba biến (`chainApi()` trong `scripts/chain_api.mjs`). Không đặt
+`CHAIN_API_BASE_URL` thì dùng Blockfrost Preprod với `BLOCKFROST_PROJECT_ID`, như cũ. Đặt nó (https,
+gốc kèm `/api/v0`, ví dụ `https://cnode-preprod.lampnet.cloud/api/v0`) thì bắt buộc kèm
+`CHAIN_API_NETWORK=preprod` và `CHAIN_API_KEY`; khoá Blockfrost không bao giờ gửi sang cổng khác.
+Kiểm: `npx vitest run tests/chainApi.test.ts`.
+
 ```bash
 cd onchain/orilife_treasury && aiken check && aiken build
 cd ../.. && node onchain/scripts/lifecycle_emulator.mjs    # trọn vòng đời trên Emulator, không chạm mạng

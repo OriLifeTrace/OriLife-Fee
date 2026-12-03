@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chainApi } from "./chain_api.mjs";
 import {
   Lucid, Blockfrost, applyParamsToScript, validatorToAddress,
   validatorToScriptHash, validatorToRewardAddress, paymentCredentialOf, fromText, Constr,
@@ -81,13 +82,8 @@ export function compiledCode(title) {
 export async function connect() {
   // Bộ chạy giả lập cài sẵn một Lucid nối Emulator; có nó thì không đọc khoá, không gọi mạng.
   if (globalThis.__ORILIFE_FEE_LUCID__) return globalThis.__ORILIFE_FEE_LUCID__;
-  const lucid = await Lucid(
-    new Blockfrost(
-      "https://cardano-preprod.blockfrost.io/api/v0",
-      requireEnv("BLOCKFROST_PROJECT_ID"),
-    ),
-    NETWORK,
-  );
+  const api = chainApi();
+  const lucid = await Lucid(new Blockfrost(api.url, api.key), NETWORK);
   lucid.selectWallet.fromSeed(requireEnv("OPERATOR_SEED"));
   return lucid;
 }

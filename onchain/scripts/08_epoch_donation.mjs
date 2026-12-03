@@ -30,6 +30,7 @@ import {
   Data, Constr, applyParamsToScript, validatorToAddress, validatorToScriptHash, fromText,
   credentialToAddress,
 } from "@lucid-evolution/lucid";
+import { chainApi } from "./chain_api.mjs";
 import { HERE, NETWORK, connect, compiledCode, keyHashOf, explorer, awaitTx } from "./common.mjs";
 import { EpochDonationDatum } from "./schemas.mjs";
 
@@ -71,10 +72,9 @@ function saveState(patch) {
 // ── Lịch epoch ───────────────────────────────────────────────────────────────
 
 async function blockfrost(path) {
-  const key = process.env.BLOCKFROST_PROJECT_ID;
-  if (!key) throw new Error("thiếu biến môi trường BLOCKFROST_PROJECT_ID");
-  const res = await fetch(`https://cardano-preprod.blockfrost.io/api/v0${path}`, {
-    headers: { project_id: key },
+  const api = chainApi();
+  const res = await fetch(`${api.url}${path}`, {
+    headers: { project_id: api.key },
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`Blockfrost ${path}: HTTP ${res.status}`);
