@@ -51,3 +51,44 @@ test("khoá Blockfrost không rò sang host khác", () => {
   assert.equal(out.key, "cnode-key");
   assert.ok(!JSON.stringify(out).includes("bf-secret"));
 });
+
+test("từ chối URL mang mật khẩu, truy vấn hay neo, và không in lại URL thô", () => {
+  for (const bad of [
+    "https://user:pw-secret@cnode-preprod.lampnet.cloud/api/v0",
+    "https://cnode-preprod.lampnet.cloud/api/v0?key=pw-secret",
+    "https://cnode-preprod.lampnet.cloud/api/v0#pw-secret",
+  ]) {
+    assert.throws(() => chainApi(full({ CHAIN_API_BASE_URL: bad })), (e: Error) => !e.message.includes("pw-secret"));
+  }
+});
+
+test("đường dẫn phải kết thúc bằng /api hoặc /api/v0", () => {
+  assert.throws(() => chainApi(full({ CHAIN_API_BASE_URL: "https://cnode-preprod.lampnet.cloud" })), /\/api\/v0/);
+  assert.throws(() => chainApi(full({ CHAIN_API_BASE_URL: "https://cnode-preprod.lampnet.cloud/v0" })), /\/api\/v0/);
+});
+
+test("đặt khoá hoặc mạng mà thiếu gốc URL thì ném, không lặng lẽ chạy Blockfrost", () => {
+  assert.throws(() => chainApi({ BLOCKFROST_PROJECT_ID: "bf-key", CHAIN_API_KEY: "cnode-key" }), /CHAIN_API_BASE_URL/);
+  assert.throws(() => chainApi({ BLOCKFROST_PROJECT_ID: "bf-key", CHAIN_API_NETWORK: "preprod" }), /CHAIN_API_BASE_URL/);
+});
+
+test("genesis phải là Preprod (network_magic 1)", () => {
+  const api = chainApi(full());
+  assert.throws(() => mod.assertPreprodGenesis(api, { network_magic: 764824073 }), /network_magic=764824073/);
+  assert.throws(() => mod.assertPreprodGenesis(api, {}), /network_magic/);
+  assert.equal(mod.assertPreprodGenesis(api, { network_magic: 1 }).network_magic, 1);
+});
+
+test("chainGet: gửi khoá ở header project_id; lỗi nêu tên máy, không nêu khoá", async () => {
+  const api = chainApi(full());
+  let seen: any;
+  const ok = async (url: string, init: any) => { seen = { url, init }; return { ok: true, json: async () => ({ network_magic: 1 }) }; };
+  await mod.assertPreprod(api, ok);
+  assert.equal(seen.url, NEW + "/genesis");
+  assert.equal(seen.init.headers.project_id, "cnode-key");
+  const fail = async () => ({ ok: false, status: 403 });
+  await assert.rejects(mod.chainGet(api, "/genesis", fail),
+    (e: Error) => /cnode-preprod\.lampnet\.cloud \/genesis: HTTP 403/.test(e.message) && !e.message.includes("cnode-key"));
+  const mainnet = async () => ({ ok: true, json: async () => ({ network_magic: 764824073 }) });
+  await assert.rejects(mod.assertPreprod(api, mainnet), /Preprod/);
+});

@@ -13,7 +13,7 @@
 // Khoá API nhà cung cấp chuỗi và cụm từ ví nhận qua biến môi trường, như `connect()` trong
 // `common.mjs`; kịch bản không tự mở chỗ cất bí mật nào.
 //
-// Lịch epoch đọc từ Blockfrost (`/genesis` cho độ dài epoch, `/epochs/latest` cho mốc), không
+// Lịch epoch đọc từ cổng API chuỗi (`/genesis` cho độ dài epoch, `/epochs/latest` cho mốc), không
 // chép hằng. Lịch là THAM SỐ của validator, nên nó đi vào băm script: `open` ghi lịch đã dùng
 // vào tệp trạng thái, `donate`/`reclaim` dựng lại script từ đúng lịch đó và dừng nếu địa chỉ lệch.
 //
@@ -30,7 +30,7 @@ import {
   Data, Constr, applyParamsToScript, validatorToAddress, validatorToScriptHash, fromText,
   credentialToAddress,
 } from "@lucid-evolution/lucid";
-import { chainApi } from "./chain_api.mjs";
+import { apiHost, assertPreprodGenesis, chainApi, chainGet } from "./chain_api.mjs";
 import { HERE, NETWORK, connect, compiledCode, keyHashOf, explorer, awaitTx } from "./common.mjs";
 import { EpochDonationDatum } from "./schemas.mjs";
 
@@ -71,32 +71,25 @@ function saveState(patch) {
 
 // ── Lịch epoch ───────────────────────────────────────────────────────────────
 
-async function blockfrost(path) {
-  const api = chainApi();
-  const res = await fetch(`${api.url}${path}`, {
-    headers: { project_id: api.key },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`Blockfrost ${path}: HTTP ${res.status}`);
-  return res.json();
-}
 
 /// `{ zeroMs, lengthMs }`: mốc đầu epoch 0 và độ dài một epoch (ms).
 ///
 /// Suy mốc 0 bằng `start_time(epoch mới nhất) − epoch × độ dài` là đúng chỉ khi MỌI epoch dài
 /// bằng nhau từ epoch 0. Đúng với Preprod và Mainnet (Byron: 21 600 slot × 20 s; Shelley trở đi:
 /// 432 000 slot × 1 s — cùng 432 000 s), nhưng đó là dữ kiện của mạng chứ không phải định lý,
-/// nên kiểm lại trên chính số Blockfrost trả về: độ dài epoch mới nhất phải bằng độ dài genesis.
+/// nên kiểm lại trên chính số cổng trả về: độ dài epoch mới nhất phải bằng độ dài genesis.
 export async function epochSchedule() {
   if (globalThis.__ORILIFE_EPOCH_SCHEDULE__) return globalThis.__ORILIFE_EPOCH_SCHEDULE__;
-  const genesis = await blockfrost("/genesis");
-  const latest = await blockfrost("/epochs/latest");
+  const api = chainApi();
+  // Lịch của mạng khác sẽ đi vào băm script, nên phải chắc cổng là Preprod trước khi dùng số.
+  const genesis = assertPreprodGenesis(api, await chainGet(api, "/genesis"));
+  const latest = await chainGet(api, "/epochs/latest");
   for (const [k, v] of [
     ["genesis.epoch_length", genesis.epoch_length], ["genesis.slot_length", genesis.slot_length],
     ["latest.epoch", latest.epoch], ["latest.start_time", latest.start_time],
     ["latest.end_time", latest.end_time],
   ]) {
-    if (!Number.isInteger(v)) throw new Error(`Blockfrost trả ${k} = ${JSON.stringify(v)}, không phải số nguyên`);
+    if (!Number.isInteger(v)) throw new Error(`cổng API chuỗi ${apiHost(api)} trả ${k} = ${JSON.stringify(v)}, không phải số nguyên`);
   }
   const lengthMs = genesis.epoch_length * genesis.slot_length * 1000;
   if ((latest.end_time - latest.start_time) * 1000 !== lengthMs) {
