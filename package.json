@@ -2,6 +2,7 @@
   "name": "@orilife/fee",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "OriLife — the OriLife side of MAGIC pricing: parse op_declaration, quote it against the ConsumeMAGIC PriceParam beacon, plan the ConsumeMAGIC transactions. Network fees are paid in ADA.",
   "scripts": {

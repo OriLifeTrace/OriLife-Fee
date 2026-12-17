@@ -100,3 +100,7 @@ deployed still holds assets; where they are and how to reach the code that spend
 is recorded in `docs/lamp-prototype.md`.
 
 Current state of each part: `STATUS.md`. Review history: `AUDIT.md`.
+
+## License
+
+Apache License 2.0. Full text: [`LICENSE`](LICENSE).
