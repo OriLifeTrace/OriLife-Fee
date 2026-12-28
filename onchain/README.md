@@ -179,7 +179,7 @@ chữ ký. Người góp quỹ biến mất thì lời hứa vẫn chạy, chỉ
 Bốn quyết định, lý do đầy đủ ở đầu `epoch_donation.ak`:
 
 - **Lịch epoch là tham số, không nằm trong datum.** Nó là hằng số của mạng; đặt vào tham số thì
-  địa chỉ quỹ cam kết luôn lịch, datum nhỏ hơn. `08` đọc lịch từ Blockfrost (`/genesis`,
+  địa chỉ quỹ cam kết luôn lịch, datum nhỏ hơn. `08` đọc lịch từ cổng API chuỗi (`/genesis`,
   `/epochs/latest`) và ghi lịch đã dùng vào tệp trạng thái. Preprod: mốc 0 = `1654041600000`,
   một epoch = `432000000` ms — đối chiếu tay ngày 2026-10-29 trên đỉnh chuỗi (epoch 322 bắt đầu
   `1793145600` s = mốc 0 + 322 × 432 000 s).
@@ -284,7 +284,7 @@ còn trên chuỗi, `open` với quỹ < `per_epoch` và với quỹ = `per_epoc
 `skipLocalChecks` của `open`, chỉ bộ giả lập dùng); cùng bước `open` lại thành công sau khi quỹ cũ
 đã bị người lạ thu hồi (tệp trạng thái không có `reclaimTx`). Đo được: phase-two của validator trên giao dịch sắp nộp, gồm
 `treasury_donation` đọc từ thân giao dịch; ExUnits thật. KHÔNG đo được: sổ cái giả không áp
-`treasury_donation` và không kiểm cân bằng giá trị, và lịch đọc từ Blockfrost không chạy.
+`treasury_donation` và không kiểm cân bằng giá trị, và lịch đọc từ cổng API chuỗi không chạy.
 
 ExUnits đo trên Emulator ngày 2026-10-29 (phase-two, giao dịch thật sắp nộp):
 
@@ -349,12 +349,17 @@ Kịch bản chạm Preprod nhận khoá API của nhà cung cấp chuỗi và c
 trường, đặt ngay trước lệnh (tên biến: `connect()` trong `scripts/common.mjs`). Kịch bản không tự
 đọc tệp bí mật nào; thiếu biến thì dừng trước khi gọi mạng.
 
-Cổng API chuỗi chọn bằng ba biến (`chainApi()` trong `scripts/chain_api.mjs`). Không đặt
-`CHAIN_API_BASE_URL` thì dùng Blockfrost Preprod với `BLOCKFROST_PROJECT_ID`, như cũ. Đặt nó thì
-bắt buộc kèm `CHAIN_API_NETWORK=preprod` và `CHAIN_API_KEY`; khoá Blockfrost không bao giờ gửi sang
-cổng khác. Đặt khoá hay mạng mà thiếu gốc URL thì dừng, không lặng lẽ chạy Blockfrost.
+Cổng API chuỗi chọn bằng ba biến, cả ba bắt buộc (`chainApi()` trong `scripts/chain_api.mjs`):
+
+- `CHAIN_API_BASE_URL`, ví dụ VeData Preprod `https://preprod-api.vedata.io/api/v0/preprod`;
+- `CHAIN_API_NETWORK=preprod`;
+- `CHAIN_API_KEY`, khoá của đúng cổng ở trên.
+
+Không có gốc mặc định, để quên gốc URL thì dừng chứ không gửi khoá sang cổng khác.
+`BLOCKFROST_PROJECT_ID` không còn được đọc. ExUnits chấm trên máy (Lucid `localUPLCEval`), nên không
+cần cổng có `/utils/txs/evaluate/utxos`; VeData trả 405 ở đường này (đo 2026-12-28).
 Gốc URL phải là https, không mang tên đăng nhập, mật khẩu, phần truy vấn hay neo, và đường dẫn
-kết thúc bằng `/api` (tự thêm `/v0`) hoặc `/api/v0`, ví dụ `https://cnode-preprod.lampnet.cloud/api/v0`.
+kết thúc bằng `/api` (tự thêm `/v0`), `/api/v0` hoặc `/api/v0/preprod`.
 Trước khi dùng, `connect()` và lịch epoch của `08_epoch_donation.mjs` hỏi `/genesis` của chính cổng
 và dừng nếu `network_magic` khác 1 (Preprod), để một URL mạng khác khai nhầm `preprod` không lọt qua.
 Kiểm: `npx vitest run tests/chainApi.test.ts`.
