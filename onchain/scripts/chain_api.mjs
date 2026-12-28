@@ -1,14 +1,18 @@
 // Cổng API chuỗi khuôn Blockfrost: gốc URL + khoá, chọn qua biến môi trường.
 // Tệp này KHÔNG import Lucid để kiểm được mà không cần cài gói.
 //
-//   CHAIN_API_BASE_URL  gốc https, đường dẫn kết thúc `/api`, `/api/v0` hoặc `/api/v0/preprod`. Vắng ⟹ VeData Preprod.
-//   CHAIN_API_KEY       khoá gửi ở header `project_id`; luôn bắt buộc.
-//   CHAIN_API_NETWORK   `preprod`, mạng các kịch bản này dùng; bắt buộc khi đặt BASE_URL.
+//   CHAIN_API_BASE_URL  gốc https, đường dẫn kết thúc `/api`, `/api/v0` hoặc `/api/v0/preprod`; bắt buộc.
+//   CHAIN_API_KEY       khoá của đúng cổng đó, gửi ở header `project_id`; bắt buộc.
+//   CHAIN_API_NETWORK   `preprod`, mạng các kịch bản này dùng; bắt buộc.
+//
+// Không có gốc mặc định: quên hay gõ sai tên BASE_URL mà vẫn chạy thì khoá của cổng này bị gửi
+// sang cổng khác.
 //
 // Lời khai `CHAIN_API_NETWORK` chỉ là lớp đầu. Lớp thứ hai là `assertPreprod`: hỏi `/genesis`
 // của chính cổng và so `network_magic`, để một URL Mainnet khai nhầm `preprod` không lọt qua.
 
-export const DEFAULT_BASE_URL = "https://preprod-api.vedata.io/api/v0/preprod";
+/// Gốc VeData Preprod, nêu trong thông báo lỗi và README; không tự dùng thay gốc bị thiếu.
+export const VEDATA_PREPROD_URL = "https://preprod-api.vedata.io/api/v0/preprod";
 export const PREPROD_NETWORK_MAGIC = 1;
 const SUPPORTED_NETWORK = "preprod";
 
@@ -35,14 +39,15 @@ function normalizeBase(raw) {
 /// và cho `fetch` header `project_id`.
 export function chainApi(env = process.env) {
   const rawBase = env.CHAIN_API_BASE_URL;
-  const url = rawBase ? normalizeBase(rawBase) : DEFAULT_BASE_URL;
+  if (!rawBase) throw new Error(`thiếu biến môi trường CHAIN_API_BASE_URL (VeData Preprod: ${VEDATA_PREPROD_URL})`);
+  const url = normalizeBase(rawBase);
   const network = env.CHAIN_API_NETWORK;
-  if (rawBase && !network) throw new Error("thiếu biến môi trường CHAIN_API_NETWORK (cần khi đặt CHAIN_API_BASE_URL)");
-  if (network && network !== SUPPORTED_NETWORK) {
+  if (!network) throw new Error("thiếu biến môi trường CHAIN_API_NETWORK");
+  if (network !== SUPPORTED_NETWORK) {
     throw new Error(`CHAIN_API_NETWORK=${network} lệch mạng của kịch bản (${SUPPORTED_NETWORK})`);
   }
   const key = env.CHAIN_API_KEY;
-  if (!key) throw new Error("thiếu biến môi trường CHAIN_API_KEY (cổng API chuỗi cần khoá cho evaluate/submit)");
+  if (!key) throw new Error("thiếu biến môi trường CHAIN_API_KEY (cổng API chuỗi cần khoá để đọc và nộp giao dịch)");
   return { url, key };
 }
 

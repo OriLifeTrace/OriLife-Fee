@@ -121,7 +121,7 @@ validator epoch_donation(
   /// Thời điểm (POSIX ms) bắt đầu epoch 0 của mạng.
   epoch_zero_ms: Int,
   /// Độ dài một epoch (ms). Preprod và Mainnet: 432 000 000 (5 ngày) — kịch bản đọc từ
-  /// Blockfrost chứ không chép hằng số này.
+  /// cổng API chuỗi chứ không chép hằng số này.
   epoch_length_ms: Int,
 ) {
   mint(_redeemer: Data, policy_id: PolicyId, tx: Transaction) {

@@ -14,7 +14,7 @@
 // đi tiếp; ExUnits thật so với mức khai; thân giao dịch mang đúng trường nộp kho bạc.
 // KHÔNG ĐO ĐƯỢC: sổ cái giả không áp `treasury_donation` (không có kho bạc nào được cộng) và
 // không kiểm cân bằng giá trị, nên "vào = ra + phí + nộp" chỉ được kiểm ở Preprod; lịch epoch ở đây
-// là lịch giả, công thức đọc lịch từ Blockfrost (`epochSchedule`) không chạy.
+// là lịch giả, công thức đọc lịch từ cổng API chuỗi (`epochSchedule`) không chạy.
 
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
