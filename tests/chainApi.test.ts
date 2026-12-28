@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-// Cổng API chuỗi của kịch bản onchain (`onchain/scripts/chain_api.mjs`): mặc định Blockfrost Preprod,
+// Cổng API chuỗi của kịch bản onchain (`onchain/scripts/chain_api.mjs`): mặc định VeData Preprod,
 // đổi sang cổng khác bằng CHAIN_API_BASE_URL + CHAIN_API_NETWORK + CHAIN_API_KEY.
 const mod: any = await import(/* @vite-ignore */ new URL("../onchain/scripts/chain_api.mjs", import.meta.url).href);
 const chainApi: (env: Record<string, string | undefined>) => { url: string; key: string } = mod.chainApi;
@@ -12,12 +12,24 @@ const full = (extra: Record<string, string | undefined> = {}) => ({
   CHAIN_API_BASE_URL: NEW, CHAIN_API_NETWORK: "preprod", CHAIN_API_KEY: "cnode-key", ...extra,
 });
 
-test("mặc định: Blockfrost preprod + BLOCKFROST_PROJECT_ID", () => {
-  assert.deepEqual(chainApi({ BLOCKFROST_PROJECT_ID: "bf-key" }), { url: DEFAULT_BASE_URL, key: "bf-key" });
+test("mặc định: VeData Preprod + CHAIN_API_KEY", () => {
+  assert.equal(DEFAULT_BASE_URL, "https://preprod-api.vedata.io/api/v0/preprod");
+  assert.deepEqual(chainApi({ CHAIN_API_KEY: "k1" }), { url: DEFAULT_BASE_URL, key: "k1" });
+  assert.deepEqual(chainApi({ CHAIN_API_KEY: "k1", CHAIN_API_NETWORK: "preprod" }), { url: DEFAULT_BASE_URL, key: "k1" });
 });
 
-test("mặc định thiếu khoá Blockfrost thì ném", () => {
-  assert.throws(() => chainApi({}), /BLOCKFROST_PROJECT_ID/);
+test("mặc định mà khai mạng khác thì ném", () => {
+  assert.throws(() => chainApi({ CHAIN_API_KEY: "k1", CHAIN_API_NETWORK: "mainnet" }), /lệch mạng/);
+});
+
+test("chỉ còn khoá Blockfrost cũ thì ném, không gửi nó đi đâu", () => {
+  assert.throws(() => chainApi({ BLOCKFROST_PROJECT_ID: "bf-secret" }),
+    (e: Error) => /CHAIN_API_KEY/.test(e.message) && !e.message.includes("bf-secret"));
+});
+
+test("nhận gốc có tên mạng ở cuối; từ chối mạng khác", () => {
+  assert.equal(chainApi(full({ CHAIN_API_BASE_URL: DEFAULT_BASE_URL + "/" })).url, DEFAULT_BASE_URL);
+  assert.throws(() => chainApi(full({ CHAIN_API_BASE_URL: "https://api.vedata.io/api/v0/mainnet" })), /\/api\/v0/);
 });
 
 test("override: dùng URL + CHAIN_API_KEY", () => {
@@ -65,11 +77,6 @@ test("từ chối URL mang mật khẩu, truy vấn hay neo, và không in lại
 test("đường dẫn phải kết thúc bằng /api hoặc /api/v0", () => {
   assert.throws(() => chainApi(full({ CHAIN_API_BASE_URL: "https://cnode-preprod.lampnet.cloud" })), /\/api\/v0/);
   assert.throws(() => chainApi(full({ CHAIN_API_BASE_URL: "https://cnode-preprod.lampnet.cloud/v0" })), /\/api\/v0/);
-});
-
-test("đặt khoá hoặc mạng mà thiếu gốc URL thì ném, không lặng lẽ chạy Blockfrost", () => {
-  assert.throws(() => chainApi({ BLOCKFROST_PROJECT_ID: "bf-key", CHAIN_API_KEY: "cnode-key" }), /CHAIN_API_BASE_URL/);
-  assert.throws(() => chainApi({ BLOCKFROST_PROJECT_ID: "bf-key", CHAIN_API_NETWORK: "preprod" }), /CHAIN_API_BASE_URL/);
 });
 
 test("genesis phải là Preprod (network_magic 1)", () => {

@@ -1,14 +1,14 @@
 // Cổng API chuỗi khuôn Blockfrost: gốc URL + khoá, chọn qua biến môi trường.
 // Tệp này KHÔNG import Lucid để kiểm được mà không cần cài gói.
 //
-//   CHAIN_API_BASE_URL  gốc https, đường dẫn kết thúc `/api` hoặc `/api/v0`. Vắng ⟹ Blockfrost Preprod như cũ.
-//   CHAIN_API_KEY       khoá gửi ở header `project_id` của cổng thay thế.
+//   CHAIN_API_BASE_URL  gốc https, đường dẫn kết thúc `/api`, `/api/v0` hoặc `/api/v0/preprod`. Vắng ⟹ VeData Preprod.
+//   CHAIN_API_KEY       khoá gửi ở header `project_id`; luôn bắt buộc.
 //   CHAIN_API_NETWORK   `preprod`, mạng các kịch bản này dùng; bắt buộc khi đặt BASE_URL.
 //
 // Lời khai `CHAIN_API_NETWORK` chỉ là lớp đầu. Lớp thứ hai là `assertPreprod`: hỏi `/genesis`
 // của chính cổng và so `network_magic`, để một URL Mainnet khai nhầm `preprod` không lọt qua.
 
-export const DEFAULT_BASE_URL = "https://cardano-preprod.blockfrost.io/api/v0";
+export const DEFAULT_BASE_URL = "https://preprod-api.vedata.io/api/v0/preprod";
 export const PREPROD_NETWORK_MAGIC = 1;
 const SUPPORTED_NETWORK = "preprod";
 
@@ -25,31 +25,24 @@ function normalizeBase(raw) {
   if (url.search || url.hash) throw new Error("CHAIN_API_BASE_URL không được có phần truy vấn (?) hay neo (#)");
   let base = url.toString().replace(/\/+$/, "");
   if (base.endsWith("/api")) base += "/v0";
-  if (!base.endsWith("/api/v0")) throw new Error("CHAIN_API_BASE_URL phải kết thúc bằng /api hoặc /api/v0");
+  if (!/\/api\/v0(\/preprod)?$/.test(base)) {
+    throw new Error("CHAIN_API_BASE_URL phải kết thúc bằng /api, /api/v0 hoặc /api/v0/preprod");
+  }
   return base;
 }
 
-/// `{ url, key }` cho Lucid `Blockfrost(url, key)` và cho `fetch` header `project_id`.
-/// Khoá Blockfrost cũ chỉ đi với URL mặc định; cổng khác chỉ nhận `CHAIN_API_KEY`.
+/// `{ url, key }` cho Lucid `Blockfrost(url, key)` (tên lớp là khuôn API, không phải nhà cung cấp)
+/// và cho `fetch` header `project_id`.
 export function chainApi(env = process.env) {
   const rawBase = env.CHAIN_API_BASE_URL;
-  if (!rawBase) {
-    // Đặt khoá hay mạng của cổng thay thế mà quên gốc URL: dừng, đừng lặng lẽ chạy Blockfrost.
-    if (env.CHAIN_API_KEY || env.CHAIN_API_NETWORK) {
-      throw new Error("đã đặt CHAIN_API_KEY hoặc CHAIN_API_NETWORK nhưng thiếu CHAIN_API_BASE_URL");
-    }
-    const key = env.BLOCKFROST_PROJECT_ID;
-    if (!key) throw new Error("thiếu biến môi trường BLOCKFROST_PROJECT_ID");
-    return { url: DEFAULT_BASE_URL, key };
-  }
-  const url = normalizeBase(rawBase);
+  const url = rawBase ? normalizeBase(rawBase) : DEFAULT_BASE_URL;
   const network = env.CHAIN_API_NETWORK;
-  if (!network) throw new Error("thiếu biến môi trường CHAIN_API_NETWORK (cần khi đặt CHAIN_API_BASE_URL)");
-  if (network !== SUPPORTED_NETWORK) {
+  if (rawBase && !network) throw new Error("thiếu biến môi trường CHAIN_API_NETWORK (cần khi đặt CHAIN_API_BASE_URL)");
+  if (network && network !== SUPPORTED_NETWORK) {
     throw new Error(`CHAIN_API_NETWORK=${network} lệch mạng của kịch bản (${SUPPORTED_NETWORK})`);
   }
   const key = env.CHAIN_API_KEY;
-  if (!key) throw new Error("thiếu biến môi trường CHAIN_API_KEY (cổng thay thế cần khoá cho evaluate/submit)");
+  if (!key) throw new Error("thiếu biến môi trường CHAIN_API_KEY (cổng API chuỗi cần khoá cho evaluate/submit)");
   return { url, key };
 }
 
